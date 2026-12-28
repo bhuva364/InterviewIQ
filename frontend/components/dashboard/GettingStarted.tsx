@@ -7,6 +7,7 @@ import type { SectionId } from "@/types/navigation";
 
 interface GettingStartedProps {
   hasExplored: boolean;
+  hasResumeAnalyzed: boolean;
   onNavigate: (section: SectionId) => void;
 }
 
@@ -31,10 +32,10 @@ const steps: ChecklistStep[] = [
   {
     number: "02",
     title: "Upload and analyze your resume",
-    description: "Resume upload and analysis are not available in this phase yet.",
+    description: "Upload a PDF or DOCX resume for an API-backed skill analysis.",
     action: "Open Resume Analysis",
     destination: "resume",
-    available: false,
+    available: true,
   },
   {
     number: "03",
@@ -54,8 +55,12 @@ const steps: ChecklistStep[] = [
   },
 ];
 
-export function GettingStarted({ hasExplored, onNavigate }: GettingStartedProps) {
-  const completedCount = hasExplored ? 1 : 0;
+export function GettingStarted({
+  hasExplored,
+  hasResumeAnalyzed,
+  onNavigate,
+}: GettingStartedProps) {
+  const completedCount = Number(hasExplored) + Number(hasResumeAnalyzed);
 
   return (
     <Card
@@ -71,11 +76,13 @@ export function GettingStarted({ hasExplored, onNavigate }: GettingStartedProps)
       </div>
       <ol className="divide-y divide-line/70 px-5 pb-2 sm:px-6">
         {steps.map((step, index) => {
-          const isComplete = step.number === "01" && hasExplored;
+          const isComplete =
+            (step.number === "01" && hasExplored) ||
+            (step.number === "02" && hasResumeAnalyzed);
           const status = isComplete
             ? "Completed"
             : step.available
-              ? "Ready to explore"
+              ? "Ready to start"
               : "Not available yet";
 
           return (

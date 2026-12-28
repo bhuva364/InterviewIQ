@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  CheckCircle2,
   ClipboardList,
   FileText,
   MessagesSquare,
@@ -16,6 +17,8 @@ import type { SectionId } from "@/types/navigation";
 
 interface DashboardOverviewProps {
   hasExplored: boolean;
+  hasResumeAnalyzed: boolean;
+  resumeAnalysisRole: string | null;
   onNavigate: (section: SectionId) => void;
 }
 
@@ -52,7 +55,12 @@ const shortcuts: {
   },
 ];
 
-export function DashboardOverview({ hasExplored, onNavigate }: DashboardOverviewProps) {
+export function DashboardOverview({
+  hasExplored,
+  hasResumeAnalyzed,
+  resumeAnalysisRole,
+  onNavigate,
+}: DashboardOverviewProps) {
   return (
     <div className="mx-auto w-full max-w-6xl">
       <motion.section
@@ -85,6 +93,28 @@ export function DashboardOverview({ hasExplored, onNavigate }: DashboardOverview
           </div>
         </div>
       </motion.section>
+
+      {hasResumeAnalyzed && resumeAnalysisRole && (
+        <Card className="mt-4 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-300">
+              <CheckCircle2 aria-hidden="true" size={17} />
+            </span>
+            <div>
+              <p className="text-sm font-medium text-slate-100">Resume analysis complete</p>
+              <p className="mt-1 text-xs text-muted">Target role: {resumeAnalysisRole}</p>
+            </div>
+          </div>
+          <Button
+            className="w-fit"
+            onClick={() => onNavigate("resume")}
+            variant="secondary"
+          >
+            View results
+            <ArrowUpRight aria-hidden="true" size={15} />
+          </Button>
+        </Card>
+      )}
 
       <div className="mb-4 mt-9 flex items-end justify-between gap-4">
         <div>
@@ -141,7 +171,11 @@ export function DashboardOverview({ hasExplored, onNavigate }: DashboardOverview
         initial={{ opacity: 0, y: 8 }}
         transition={{ delay: 0.08, duration: 0.3 }}
       >
-        <GettingStarted hasExplored={hasExplored} onNavigate={onNavigate} />
+        <GettingStarted
+          hasExplored={hasExplored}
+          hasResumeAnalyzed={hasResumeAnalyzed}
+          onNavigate={onNavigate}
+        />
       </motion.section>
     </div>
   );

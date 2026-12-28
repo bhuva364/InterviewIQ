@@ -6,13 +6,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { ResumeAnalysisSection } from "@/components/resume/ResumeAnalysisSection";
 import { Card } from "@/components/ui/Card";
 import { navigationItems } from "@/lib/navigation";
+import type { ResumeAnalysisSession } from "@/types/resume";
 import type { SectionId } from "@/types/navigation";
 
 export function ApplicationShell() {
   const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
   const [visitedSections, setVisitedSections] = useState<SectionId[]>(["dashboard"]);
+  const [resumeAnalysis, setResumeAnalysis] = useState<ResumeAnalysisSession | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const activeItem = navigationItems.find((item) => item.id === activeSection);
 
@@ -75,7 +78,22 @@ export function ApplicationShell() {
               >
                 <DashboardOverview
                   hasExplored={visitedSections.length > 1}
+                  hasResumeAnalyzed={resumeAnalysis !== null}
+                  resumeAnalysisRole={resumeAnalysis?.role ?? null}
                   onNavigate={navigate}
+                />
+              </motion.div>
+            ) : activeSection === "resume" ? (
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                key="resume"
+                exit={{ opacity: 0, y: -4 }}
+                initial={{ opacity: 0, y: 5 }}
+                transition={{ duration: 0.2 }}
+              >
+                <ResumeAnalysisSection
+                  analysis={resumeAnalysis}
+                  onAnalysisComplete={(analysis) => setResumeAnalysis(analysis)}
                 />
               </motion.div>
             ) : (
