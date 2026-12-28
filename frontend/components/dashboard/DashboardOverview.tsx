@@ -16,23 +16,23 @@ export function DashboardOverview({ onNavigate }: DashboardOverviewProps) {
         <div className="relative max-w-2xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-[11px] font-medium tracking-wide text-[#bac4ff]">
             <Sparkles aria-hidden="true" size={13} />
-            A clearer path to interview confidence
+            Your focused interview preparation space
           </span>
           <h1 className="mt-6 max-w-xl text-3xl font-semibold leading-[1.14] tracking-[-0.045em] text-white sm:text-[42px]">
-            Practice smart.
+            Prepare with purpose.
             <br />
-            <span className="text-slate-400">Interview better. Get hired.</span>
+            <span className="text-slate-400">Show up ready.</span>
           </h1>
           <p className="mt-4 max-w-lg text-sm leading-7 text-muted sm:text-[15px]">
-            Make your next interview count. Build a thoughtful preparation routine, one step at a time.
+            Build a thoughtful routine, from understanding your experience to practicing your next interview.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Button onClick={() => onNavigate("resume")}>
-              Get started
+              Review your resume
               <ArrowUpRight aria-hidden="true" size={16} />
             </Button>
-            <Button onClick={() => onNavigate("setup")} variant="secondary">
-              Explore interview setup
+            <Button onClick={() => onNavigate("new-interview")} variant="secondary">
+              New interview
             </Button>
           </div>
         </div>
@@ -44,7 +44,7 @@ export function DashboardOverview({ onNavigate }: DashboardOverviewProps) {
             Your workspace
           </p>
           <h2 className="mt-2 text-lg font-semibold tracking-[-0.025em] text-slate-100">
-            A good place to begin
+            Choose your next step
           </h2>
         </div>
       </div>
@@ -55,12 +55,9 @@ export function DashboardOverview({ onNavigate }: DashboardOverviewProps) {
         <div>
           <p className="text-sm font-medium text-slate-200">Preparation is a process, not a score.</p>
           <p className="mt-1 text-sm leading-6 text-muted">
-            Your dashboard will grow with you as you get ready for your next opportunity.
+            Focus on one practical step at a time, from reviewing your experience to practicing your next interview.
           </p>
         </div>
-        <span className="shrink-0 rounded-lg border border-line bg-elevated px-3 py-2 text-xs text-slate-400">
-          Your first step is yours to choose
-        </span>
       </Card>
     </div>
   );

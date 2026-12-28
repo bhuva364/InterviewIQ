@@ -1,12 +1,12 @@
 export type SectionId =
   | "dashboard"
   | "resume"
-  | "setup"
-  | "interview"
-  | "report";
+  | "new-interview"
+  | "settings";
 
 export interface NavigationItem {
   id: SectionId;
   label: string;
   description: string;
+  disabled?: boolean;
 }

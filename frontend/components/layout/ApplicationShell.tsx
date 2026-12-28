@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu } from "lucide-react";
+import { ArrowUpRight, Menu } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -48,10 +49,14 @@ export function ApplicationShell() {
               </p>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 sm:flex">
-            <span className="size-1.5 rounded-full bg-emerald-400" />
-            <span className="text-[11px] text-slate-400">Your workspace</span>
-          </div>
+          <Link
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-slate-400 transition-colors hover:text-white sm:px-3"
+            href="/"
+          >
+            <span className="hidden sm:inline">InterviewIQ home</span>
+            <span className="sm:hidden">Home</span>
+            <ArrowUpRight aria-hidden="true" size={14} />
+          </Link>
         </header>
 
         <div className="px-4 py-7 sm:px-7 sm:py-9 lg:px-10 lg:py-10">
@@ -89,10 +94,10 @@ export function ApplicationShell() {
                 <Card className="grid min-h-64 place-items-center p-8 text-center">
                   <div className="max-w-md">
                     <p className="text-sm font-medium text-slate-200">
-                      This space is ready for a future phase.
+                      This workspace is taking shape.
                     </p>
                     <p className="mt-2 text-sm leading-6 text-muted">
-                      For now, this is a placeholder for the {activeItem?.label.toLowerCase()} experience.
+                      The {activeItem?.label.toLowerCase()} workflow will be added in a future phase.
                     </p>
                   </div>
                 </Card>

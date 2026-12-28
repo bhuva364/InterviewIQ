@@ -19,10 +19,10 @@ const steps = [
   {
     number: "02",
     title: "Prepare for a conversation",
-    description: "Set up a practice session that fits the kind of interview ahead.",
+    description: "Explore a role-focused practice session for the interview ahead.",
     icon: MessagesSquare,
-    action: "Explore interview setup",
-    destination: "setup" as const,
+    action: "Go to new interview",
+    destination: "new-interview" as const,
   },
 ];
 

@@ -65,27 +65,44 @@ export function Sidebar({
             {navigationItems.map((item) => {
               const Icon = navigationIcons[item.id];
               const isActive = item.id === activeSection;
+              const isDisabled = item.disabled ?? false;
 
               return (
                 <button
                   aria-current={isActive ? "page" : undefined}
+                  aria-disabled={isDisabled || undefined}
                   className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors ${
                     isActive
                       ? "bg-accent/[0.12] font-medium text-[#c2caff]"
-                      : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                      : isDisabled
+                        ? "cursor-not-allowed text-slate-600"
+                        : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
                   }`}
+                  disabled={isDisabled}
                   key={item.id}
                   onClick={() => onNavigate(item.id)}
                   type="button"
+                  title={item.description}
                 >
                   <Icon
                     aria-hidden="true"
-                    className={isActive ? "text-accent" : "text-slate-500 group-hover:text-slate-300"}
+                    className={
+                      isActive
+                        ? "text-accent"
+                        : isDisabled
+                          ? "text-slate-700"
+                          : "text-slate-500 group-hover:text-slate-300"
+                    }
                     size={17}
                     strokeWidth={1.8}
                   />
                   {item.label}
                   {isActive && <span className="ml-auto size-1.5 rounded-full bg-accent" />}
+                  {isDisabled && (
+                    <span className="ml-auto text-[9px] uppercase tracking-wide text-slate-600">
+                      Soon
+                    </span>
+                  )}
                 </button>
               );
             })}

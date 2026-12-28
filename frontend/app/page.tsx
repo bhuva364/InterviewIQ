@@ -1,5 +1,5 @@
-import { ApplicationShell } from "@/components/layout/ApplicationShell";
+import { LandingPage } from "@/components/landing/LandingPage";
 
 export default function Home() {
-  return <ApplicationShell />;
+  return <LandingPage />;
 }
