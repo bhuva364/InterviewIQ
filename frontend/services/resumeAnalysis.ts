@@ -1,5 +1,10 @@
 import type { ResumeAnalysisResponse } from "@/types/resume";
-import { apiEndpoint } from "@/services/api";
+import {
+  apiEndpoint,
+  apiTimeoutError,
+  fetchInterviewIQApi,
+  isApiTimeoutError,
+} from "@/services/api";
 
 export class ResumeAnalysisApiError extends Error {
   constructor(
@@ -64,8 +69,11 @@ export async function analyzeResume(
 
   let response: Response;
   try {
-    response = await fetch(endpoint, { method: "POST", body });
+    response = await fetchInterviewIQApi(endpoint, { method: "POST", body });
   } catch (error) {
+    if (isApiTimeoutError(error)) {
+      throw apiTimeoutError("Resume analysis");
+    }
     if (error instanceof TypeError) {
       throw new Error(
         `Could not connect to the InterviewIQ API at ${endpoint}. Confirm that the backend is running and NEXT_PUBLIC_API_URL is correct.`,
@@ -75,7 +83,15 @@ export async function analyzeResume(
     throw error;
   }
 
-  const responseText = await response.text();
+  let responseText: string;
+  try {
+    responseText = await response.text();
+  } catch (error) {
+    if (isApiTimeoutError(error)) {
+      throw apiTimeoutError("Resume analysis");
+    }
+    throw error;
+  }
   let payload: unknown;
   if (responseText.trim()) {
     try {

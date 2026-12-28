@@ -1,4 +1,9 @@
-import { apiEndpoint } from "@/services/api";
+import {
+  apiEndpoint,
+  apiTimeoutError,
+  fetchInterviewIQApi,
+  isApiTimeoutError,
+} from "@/services/api";
 import type {
   InterviewEvaluation,
   InterviewFinalReport,
@@ -160,8 +165,11 @@ async function request(
 ): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(endpoint, init);
+    response = await fetchInterviewIQApi(endpoint, init);
   } catch (error) {
+    if (isApiTimeoutError(error)) {
+      throw apiTimeoutError(action);
+    }
     if (error instanceof TypeError) {
       throw new Error(
         `Could not connect to the InterviewIQ API at ${endpoint}. Confirm that the backend is running and NEXT_PUBLIC_API_URL is correct.`,
@@ -170,7 +178,14 @@ async function request(
     }
     throw error;
   }
-  return readJson(response, action);
+  try {
+    return await readJson(response, action);
+  } catch (error) {
+    if (isApiTimeoutError(error)) {
+      throw apiTimeoutError(action);
+    }
+    throw error;
+  }
 }
 
 export async function startInterview(
@@ -196,13 +211,17 @@ export async function startInterview(
 export async function submitInterviewAnswer(
   interviewId: string,
   answer: string,
+  idempotencyKey: string,
 ): Promise<SubmitAnswerResponse> {
   const endpoint = apiEndpoint(`/interviews/${encodeURIComponent(interviewId)}/answers`);
   const payload = await request(
     endpoint,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
       body: JSON.stringify({ answer }),
     },
     "Submitting your answer",
@@ -230,8 +249,11 @@ export async function downloadInterviewReport(interviewId: string): Promise<Blob
   const endpoint = apiEndpoint(`/interviews/${encodeURIComponent(interviewId)}/report.pdf`);
   let response: Response;
   try {
-    response = await fetch(endpoint, { method: "GET" });
+    response = await fetchInterviewIQApi(endpoint, { method: "GET" });
   } catch (error) {
+    if (isApiTimeoutError(error)) {
+      throw apiTimeoutError("Downloading the PDF report");
+    }
     if (error instanceof TypeError) {
       throw new Error(
         `Could not connect to the InterviewIQ API at ${endpoint}. Confirm that the backend is running and NEXT_PUBLIC_API_URL is correct.`,
@@ -249,5 +271,12 @@ export async function downloadInterviewReport(interviewId: string): Promise<Blob
     throw new Error("The InterviewIQ API did not return a PDF report.");
   }
 
-  return response.blob();
+  try {
+    return await response.blob();
+  } catch (error) {
+    if (isApiTimeoutError(error)) {
+      throw apiTimeoutError("Downloading the PDF report");
+    }
+    throw error;
+  }
 }

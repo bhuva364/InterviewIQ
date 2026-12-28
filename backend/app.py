@@ -13,11 +13,11 @@ from xml.sax.saxutils import escape
 
 from docx import Document
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from groq import Groq, GroqError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pypdf import PdfReader
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -41,7 +41,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip().rstrip("/") for o in ALLOWED_ORIGINS.split(",") if o.strip()],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Idempotency-Key"],
 )
 RESUMES: dict[str, str] = {}  # resume_id -> role it was analyzed for
 SESSIONS: dict[str, dict] = {}  # in memory: cleared on restart, use one worker
@@ -107,11 +107,30 @@ class StartRequest(BaseModel):
 class AnswerRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=3000)
 
+    @field_validator("answer")
+    @classmethod
+    def answer_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Answer must not be blank.")
+        return value
+
+
+class AIResponseError(ValueError):
+    """Raised when the model does not return a usable response."""
+
 
 @app.exception_handler(GroqError)
-@app.exception_handler(ValueError)
+@app.exception_handler(AIResponseError)
 def ai_error(request: Request, exc: Exception):
-    return JSONResponse(status_code=502, content={"detail": f"AI request failed: {exc}"})
+    logging.getLogger("uvicorn.error").warning(
+        "AI request failed (%s)", type(exc).__name__
+    )
+    detail = (
+        str(exc)
+        if isinstance(exc, AIResponseError)
+        else "The AI provider is temporarily unavailable or timed out. Please try again."
+    )
+    return JSONResponse(status_code=502, content={"detail": f"AI request failed: {detail}"})
 
 
 # ---------------- AI ----------------
@@ -134,15 +153,15 @@ def chat(system, user, effort="low", **kwargs):
         with TOKENS_LOCK:
             TOKENS["total"] += response.usage.total_tokens
     if not response.choices:
-        raise ValueError("The AI returned no completion. Please try again.")
+        raise AIResponseError("The AI returned no completion. Please try again.")
     choice = response.choices[0]
     if choice.finish_reason == "length":
-        raise ValueError(
+        raise AIResponseError(
             "The AI response was truncated before completing the required output. Please try again."
         )
     content = choice.message.content
     if not content:
-        raise ValueError("The AI returned an empty response. Please try again.")
+        raise AIResponseError("The AI returned an empty response. Please try again.")
     return content
 
 
@@ -161,7 +180,7 @@ def ask_json(schema, system, user, effort="low", **kwargs):
     try:
         return schema.model_validate_json(content)
     except ValueError as exc:
-        raise ValueError(
+        raise AIResponseError(
             "The AI returned incomplete or invalid structured JSON. Please try again."
         ) from exc
 
@@ -181,6 +200,8 @@ def interviewer_message(instruction, fallback):
 def extract_resume(filename, raw):
     try:
         if filename.lower().endswith(".pdf"):
+            if raw[:1024].find(b"%PDF-") < 0:
+                raise HTTPException(400, "The selected file is not a valid PDF.")
             text = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(raw)).pages)
         elif filename.lower().endswith(".docx"):
             document = Document(io.BytesIO(raw))
@@ -194,7 +215,10 @@ def extract_resume(filename, raw):
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(400, f"Could not read the file: {exc}")
+        raise HTTPException(
+            400,
+            "Could not read the file. Ensure it is a valid PDF or DOCX resume.",
+        ) from exc
     return text
 
 
@@ -211,10 +235,14 @@ def evidence_is_real(evidence, resume):
 
 @app.post("/resume/analyze", response_model=ResumeAnalysis)
 def analyze_resume(
-    role: str = Form(..., max_length=60),
+    role: str = Form(..., min_length=1, max_length=60),
     text: str = Form(""),
     file: UploadFile | None = File(None),
 ):
+    role = role.strip()
+    if not role:
+        raise HTTPException(422, "Target job role must not be blank.")
+
     if file:
         raw = file.file.read(MAX_UPLOAD_BYTES + 1)
         if len(raw) > MAX_UPLOAD_BYTES:
@@ -300,6 +328,21 @@ def state(session_id, s):
     }
 
 
+def answer_response(session_id, s, answer, idempotency_key, scored, evaluation):
+    response = {
+        **state(session_id, s),
+        "scored": scored,
+        "evaluation": evaluation,
+    }
+    if isinstance(idempotency_key, str) and idempotency_key:
+        s["last_answer_request"] = {
+            "key": idempotency_key,
+            "answer": answer,
+            "response": response,
+        }
+    return response
+
+
 @app.post("/interviews", status_code=201)
 def start_interview(body: StartRequest):
     role = RESUMES.get(body.resume_id)
@@ -322,7 +365,8 @@ def start_interview(body: StartRequest):
         raise HTTPException(502, "No questions were generated.")
 
     s = {"role": role, "kind": body.kind, "questions": questions, "used": set(),
-         "results": [], "conversations": [], "final": None, "lock": threading.Lock()}
+         "results": [], "conversations": [], "final": None,
+         "last_answer_request": None, "lock": threading.Lock()}
     next_question(s)
     session_id = uuid.uuid4().hex
     SESSIONS[session_id] = s
@@ -330,9 +374,28 @@ def start_interview(body: StartRequest):
 
 
 @app.post("/interviews/{session_id}/answers")
-def submit_answer(session_id: str, body: AnswerRequest):
+def submit_answer(
+    session_id: str,
+    body: AnswerRequest,
+    idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key", min_length=1, max_length=128
+    ),
+):
     s = get_session(session_id)
     with s["lock"]:
+        previous = s.get("last_answer_request")
+        if (
+            isinstance(idempotency_key, str)
+            and idempotency_key
+            and previous
+            and previous["key"] == idempotency_key
+        ):
+            if previous["answer"] != body.answer:
+                raise HTTPException(
+                    409,
+                    "Idempotency-Key was already used with a different answer.",
+                )
+            return previous["response"]
         if s["current"] is None:
             raise HTTPException(409, "Interview is already complete.")
         q = s["questions"][s["current"]]
@@ -368,7 +431,9 @@ def submit_answer(session_id: str, body: AnswerRequest):
         )
         s["transcript"] = transcript
         if result.off_topic:
-            return {**state(session_id, s), "scored": False, "evaluation": None}
+            return answer_response(
+                session_id, s, body.answer, idempotency_key, False, None
+            )
 
         action = result.action
         # At most one hint and one follow-up per question.
@@ -382,14 +447,23 @@ def submit_answer(session_id: str, body: AnswerRequest):
                 q.question,
             )
             s["message"] = f"[{action.upper()}] {prompt}"
-            return {**state(session_id, s), "scored": False, "evaluation": None}
+            return answer_response(
+                session_id, s, body.answer, idempotency_key, False, None
+            )
 
         s["conversations"].append(
             {"question": q.model_dump(), "transcript": list(s["transcript"])}
         )
         s["results"].append((q, result))
         next_question(s)
-        return {**state(session_id, s), "scored": True, "evaluation": result.model_dump()}
+        return answer_response(
+            session_id,
+            s,
+            body.answer,
+            idempotency_key,
+            True,
+            result.model_dump(),
+        )
 
 
 # ---------------- Reports ----------------

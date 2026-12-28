@@ -12,6 +12,7 @@ import { ResumeAnalysisSection } from "@/components/resume/ResumeAnalysisSection
 import { Card } from "@/components/ui/Card";
 import { navigationItems } from "@/lib/navigation";
 import {
+  InterviewApiError,
   downloadInterviewReport,
   getInterviewReport,
   startInterview,
@@ -47,6 +48,11 @@ export function ApplicationShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const startRequestRef = useRef(false);
   const answerRequestRef = useRef(false);
+  const pendingAnswerRef = useRef<{
+    interviewId: string;
+    answer: string;
+    idempotencyKey: string;
+  } | null>(null);
   const reportRequestRef = useRef(false);
   const downloadRequestRef = useRef(false);
   const activeItem = navigationItems.find((item) => item.id === activeSection);
@@ -84,6 +90,7 @@ export function ApplicationShell() {
         lastEvaluation: null,
         report: null,
       });
+      pendingAnswerRef.current = null;
       setHasStartedInterview(true);
       setAnswerError(null);
       setAnswerNotice(null);
@@ -116,17 +123,39 @@ export function ApplicationShell() {
       return;
     }
 
+    const interviewId = currentSession.progress.interview_id;
+    const answer = currentSession.answerDraft.trim();
+    let pendingAnswer = pendingAnswerRef.current;
+    if (
+      pendingAnswer?.interviewId === interviewId &&
+      pendingAnswer.answer !== answer
+    ) {
+      setAnswerError(
+        "Retry the previous answer unchanged to confirm it was received before submitting another response.",
+      );
+      return;
+    }
+
     answerRequestRef.current = true;
     setIsSubmittingAnswer(true);
     setAnswerError(null);
     setAnswerNotice(null);
-    const interviewId = currentSession.progress.interview_id;
 
     try {
+      if (!pendingAnswer || pendingAnswer.interviewId !== interviewId) {
+        pendingAnswer = {
+          interviewId,
+          answer,
+          idempotencyKey: crypto.randomUUID(),
+        };
+        pendingAnswerRef.current = pendingAnswer;
+      }
       const response = await submitInterviewAnswer(
         interviewId,
-        currentSession.answerDraft.trim(),
+        answer,
+        pendingAnswer.idempotencyKey,
       );
+      pendingAnswerRef.current = null;
       const { scored, evaluation, ...progress } = response;
       const promptChanged = progress.message !== currentSession.progress.message;
 
@@ -151,6 +180,9 @@ export function ApplicationShell() {
         );
       }
     } catch (error) {
+      if (error instanceof InterviewApiError && error.status === 422) {
+        pendingAnswerRef.current = null;
+      }
       setAnswerError(
         getErrorMessage(error, "The answer could not be evaluated. Please try again."),
       );
@@ -224,6 +256,7 @@ export function ApplicationShell() {
   }
 
   function handleStartAnotherInterview() {
+    pendingAnswerRef.current = null;
     setInterviewSession(null);
     setStartInterviewError(null);
     setAnswerError(null);
