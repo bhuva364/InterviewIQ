@@ -18,6 +18,7 @@ import type { SectionId } from "@/types/navigation";
 interface DashboardOverviewProps {
   hasExplored: boolean;
   hasResumeAnalyzed: boolean;
+  hasStartedInterview: boolean;
   resumeAnalysisRole: string | null;
   onNavigate: (section: SectionId) => void;
 }
@@ -26,8 +27,7 @@ const shortcuts: {
   title: string;
   description: string;
   icon: LucideIcon;
-  destination?: SectionId;
-  unavailable?: string;
+  destination: SectionId;
 }[] = [
   {
     title: "Resume Analysis",
@@ -49,15 +49,16 @@ const shortcuts: {
   },
   {
     title: "Performance Reports",
-    description: "Reports become available after an interview can be completed in the app.",
+    description: "Review your actual report after completing a mock interview.",
     icon: BarChart3,
-    unavailable: "Unavailable in this phase",
+    destination: "new-interview",
   },
 ];
 
 export function DashboardOverview({
   hasExplored,
   hasResumeAnalyzed,
+  hasStartedInterview,
   resumeAnalysisRole,
   onNavigate,
 }: DashboardOverviewProps) {
@@ -144,21 +145,14 @@ export function DashboardOverview({
                 </span>
                 <h3 className="mt-4 text-sm font-semibold text-slate-100">{shortcut.title}</h3>
                 <p className="mt-2 flex-1 text-xs leading-5 text-muted">{shortcut.description}</p>
-                {shortcut.unavailable ? (
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-500">
-                    <span className="size-1.5 rounded-full bg-slate-600" />
-                    {shortcut.unavailable}
-                  </span>
-                ) : (
-                  <Button
-                    className="mt-3 -ml-3 w-fit px-3 text-xs"
-                    onClick={() => shortcut.destination && onNavigate(shortcut.destination)}
-                    variant="ghost"
-                  >
-                    Open section
-                    <ArrowRight aria-hidden="true" size={14} />
-                  </Button>
-                )}
+                <Button
+                  className="mt-3 -ml-3 w-fit px-3 text-xs"
+                  onClick={() => onNavigate(shortcut.destination)}
+                  variant="ghost"
+                >
+                  Open section
+                  <ArrowRight aria-hidden="true" size={14} />
+                </Button>
               </Card>
             </motion.div>
           );
@@ -174,6 +168,7 @@ export function DashboardOverview({
         <GettingStarted
           hasExplored={hasExplored}
           hasResumeAnalyzed={hasResumeAnalyzed}
+          hasStartedInterview={hasStartedInterview}
           onNavigate={onNavigate}
         />
       </motion.section>

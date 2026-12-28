@@ -1,4 +1,5 @@
 import type { ResumeAnalysisResponse } from "@/types/resume";
+import { apiEndpoint } from "@/services/api";
 
 export class ResumeAnalysisApiError extends Error {
   constructor(
@@ -52,19 +53,11 @@ function responseDetail(value: unknown): string | undefined {
   return messages.length > 0 ? messages.join("; ") : undefined;
 }
 
-function apiUrl(): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
-  if (!baseUrl) {
-    throw new Error("NEXT_PUBLIC_API_URL is not configured. Set it in frontend/.env.local.");
-  }
-  return `${baseUrl}/resume/analyze`;
-}
-
 export async function analyzeResume(
   file: File,
   role: string,
 ): Promise<ResumeAnalysisResponse> {
-  const endpoint = apiUrl();
+  const endpoint = apiEndpoint("/resume/analyze");
   const body = new FormData();
   body.append("role", role);
   body.append("file", file, file.name);

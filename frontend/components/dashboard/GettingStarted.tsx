@@ -8,6 +8,7 @@ import type { SectionId } from "@/types/navigation";
 interface GettingStartedProps {
   hasExplored: boolean;
   hasResumeAnalyzed: boolean;
+  hasStartedInterview: boolean;
   onNavigate: (section: SectionId) => void;
 }
 
@@ -17,7 +18,6 @@ interface ChecklistStep {
   description: string;
   action: string;
   destination: SectionId;
-  available: boolean;
 }
 
 const steps: ChecklistStep[] = [
@@ -27,7 +27,6 @@ const steps: ChecklistStep[] = [
     description: "Visit a workspace section to see where your preparation can begin.",
     action: "Explore the workspace",
     destination: "resume",
-    available: true,
   },
   {
     number: "02",
@@ -35,32 +34,33 @@ const steps: ChecklistStep[] = [
     description: "Upload a PDF or DOCX resume for an API-backed skill analysis.",
     action: "Open Resume Analysis",
     destination: "resume",
-    available: true,
   },
   {
     number: "03",
     title: "Select an interview role",
-    description: "Role selection will be part of the interview setup workflow.",
-    action: "Open New Interview",
-    destination: "new-interview",
-    available: false,
+    description: "The target role selected in Resume Analysis is used to set up your interview.",
+    action: "Select a role",
+    destination: "resume",
   },
   {
     number: "04",
     title: "Start your first mock interview",
-    description: "Mock interviews will be available when that workflow is added.",
-    action: "View interview workspace",
+    description: "Start a role-based mock interview and receive feedback on your answers.",
+    action: "Open New Interview",
     destination: "new-interview",
-    available: false,
   },
 ];
 
 export function GettingStarted({
   hasExplored,
   hasResumeAnalyzed,
+  hasStartedInterview,
   onNavigate,
 }: GettingStartedProps) {
-  const completedCount = Number(hasExplored) + Number(hasResumeAnalyzed);
+  const completedCount =
+    Number(hasExplored) +
+    Number(hasResumeAnalyzed) * 2 +
+    Number(hasStartedInterview);
 
   return (
     <Card
@@ -78,12 +78,24 @@ export function GettingStarted({
         {steps.map((step, index) => {
           const isComplete =
             (step.number === "01" && hasExplored) ||
-            (step.number === "02" && hasResumeAnalyzed);
+            (step.number === "02" && hasResumeAnalyzed) ||
+            (step.number === "03" && hasResumeAnalyzed) ||
+            (step.number === "04" && hasStartedInterview);
+          const isAvailable = step.number !== "04" || hasResumeAnalyzed;
           const status = isComplete
             ? "Completed"
-            : step.available
+            : isAvailable
               ? "Ready to start"
-              : "Not available yet";
+              : "Analyze a resume first";
+          let action = step.action;
+          let destination = step.destination;
+          if (step.number === "03" && hasResumeAnalyzed) {
+            action = "Open New Interview";
+            destination = "new-interview";
+          } else if (step.number === "04" && !hasResumeAnalyzed) {
+            action = "Open Resume Analysis";
+            destination = "resume";
+          }
 
           return (
             <motion.li
@@ -123,10 +135,10 @@ export function GettingStarted({
               <span className="sm:shrink-0">
                 <Button
                   className="px-0 text-xs"
-                  onClick={() => onNavigate(step.destination)}
+                  onClick={() => onNavigate(destination)}
                   variant="ghost"
                 >
-                  {step.action}
+                  {action}
                   <ArrowRight aria-hidden="true" size={14} />
                 </Button>
               </span>

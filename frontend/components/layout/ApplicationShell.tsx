@@ -3,20 +3,52 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Menu } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
+import { InterviewRoom } from "@/components/interview/InterviewRoom";
+import { InterviewSetup } from "@/components/interview/InterviewSetup";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { ResumeAnalysisSection } from "@/components/resume/ResumeAnalysisSection";
 import { Card } from "@/components/ui/Card";
 import { navigationItems } from "@/lib/navigation";
+import {
+  downloadInterviewReport,
+  getInterviewReport,
+  startInterview,
+  submitInterviewAnswer,
+} from "@/services/interviews";
+import type {
+  ActiveInterviewSession,
+  InterviewKind,
+  InterviewQuestionCount,
+} from "@/types/interview";
 import type { ResumeAnalysisSession } from "@/types/resume";
 import type { SectionId } from "@/types/navigation";
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export function ApplicationShell() {
   const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
   const [visitedSections, setVisitedSections] = useState<SectionId[]>(["dashboard"]);
   const [resumeAnalysis, setResumeAnalysis] = useState<ResumeAnalysisSession | null>(null);
+  const [interviewSession, setInterviewSession] = useState<ActiveInterviewSession | null>(null);
+  const [hasStartedInterview, setHasStartedInterview] = useState(false);
+  const [isStartingInterview, setIsStartingInterview] = useState(false);
+  const [startInterviewError, setStartInterviewError] = useState<string | null>(null);
+  const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
+  const [answerError, setAnswerError] = useState<string | null>(null);
+  const [answerNotice, setAnswerNotice] = useState<string | null>(null);
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [isDownloadingReport, setIsDownloadingReport] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const startRequestRef = useRef(false);
+  const answerRequestRef = useRef(false);
+  const reportRequestRef = useRef(false);
+  const downloadRequestRef = useRef(false);
   const activeItem = navigationItems.find((item) => item.id === activeSection);
 
   function navigate(section: SectionId) {
@@ -25,6 +57,179 @@ export function ApplicationShell() {
       visited.includes(section) ? visited : [...visited, section],
     );
     setMobileOpen(false);
+  }
+
+  async function handleStartInterview(kind: InterviewKind, count: InterviewQuestionCount) {
+    const resumeId = resumeAnalysis?.response.resume_id;
+    if (startRequestRef.current) return;
+    if (!resumeId) {
+      setStartInterviewError("Analyze a resume and select a target role before starting.");
+      return;
+    }
+
+    startRequestRef.current = true;
+    setIsStartingInterview(true);
+    setStartInterviewError(null);
+    try {
+      const progress = await startInterview({ resume_id: resumeId, kind, count });
+      if (progress.complete || !progress.question) {
+        throw new Error("The API did not return an initial interview question.");
+      }
+      setInterviewSession({
+        role: resumeAnalysis.role,
+        kind,
+        count,
+        progress,
+        answerDraft: "",
+        lastEvaluation: null,
+        report: null,
+      });
+      setHasStartedInterview(true);
+      setAnswerError(null);
+      setAnswerNotice(null);
+      setReportError(null);
+      setDownloadError(null);
+    } catch (error) {
+      setStartInterviewError(
+        getErrorMessage(error, "The interview could not be started. Please try again."),
+      );
+    } finally {
+      startRequestRef.current = false;
+      setIsStartingInterview(false);
+    }
+  }
+
+  function handleAnswerDraftChange(answerDraft: string) {
+    setInterviewSession((current) => (current ? { ...current, answerDraft } : current));
+    setAnswerError(null);
+    setAnswerNotice(null);
+  }
+
+  async function handleSubmitAnswer() {
+    const currentSession = interviewSession;
+    if (
+      !currentSession ||
+      currentSession.progress.complete ||
+      !currentSession.answerDraft.trim() ||
+      answerRequestRef.current
+    ) {
+      return;
+    }
+
+    answerRequestRef.current = true;
+    setIsSubmittingAnswer(true);
+    setAnswerError(null);
+    setAnswerNotice(null);
+    const interviewId = currentSession.progress.interview_id;
+
+    try {
+      const response = await submitInterviewAnswer(
+        interviewId,
+        currentSession.answerDraft.trim(),
+      );
+      const { scored, evaluation, ...progress } = response;
+      const promptChanged = progress.message !== currentSession.progress.message;
+
+      setInterviewSession((current) => {
+        if (!current || current.progress.interview_id !== interviewId) return current;
+        return {
+          ...current,
+          progress,
+          answerDraft: scored || promptChanged ? "" : current.answerDraft,
+          lastEvaluation:
+            scored && evaluation && currentSession.progress.question
+              ? { question: currentSession.progress.question, evaluation }
+              : null,
+        };
+      });
+
+      if (!scored) {
+        setAnswerNotice(
+          promptChanged
+            ? "The interviewer provided an updated prompt. Respond to it to continue."
+            : "This answer was not scored. Review the current prompt and try again.",
+        );
+      }
+    } catch (error) {
+      setAnswerError(
+        getErrorMessage(error, "The answer could not be evaluated. Please try again."),
+      );
+    } finally {
+      answerRequestRef.current = false;
+      setIsSubmittingAnswer(false);
+    }
+  }
+
+  async function handleLoadReport() {
+    const currentSession = interviewSession;
+    if (
+      !currentSession?.progress.complete ||
+      currentSession.report ||
+      reportRequestRef.current
+    ) {
+      return;
+    }
+
+    reportRequestRef.current = true;
+    setIsLoadingReport(true);
+    setReportError(null);
+    const interviewId = currentSession.progress.interview_id;
+
+    try {
+      const report = await getInterviewReport(interviewId);
+      setInterviewSession((current) =>
+        current?.progress.interview_id === interviewId ? { ...current, report } : current,
+      );
+    } catch (error) {
+      setReportError(
+        getErrorMessage(error, "The report is not available yet. Please try again."),
+      );
+    } finally {
+      reportRequestRef.current = false;
+      setIsLoadingReport(false);
+    }
+  }
+
+  async function handleDownloadReport() {
+    const currentSession = interviewSession;
+    if (
+      !currentSession?.report ||
+      !currentSession.progress.complete ||
+      downloadRequestRef.current
+    ) {
+      return;
+    }
+
+    downloadRequestRef.current = true;
+    setIsDownloadingReport(true);
+    setDownloadError(null);
+    try {
+      const blob = await downloadInterviewReport(currentSession.progress.interview_id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "InterviewIQ_Report.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (error) {
+      setDownloadError(
+        getErrorMessage(error, "The PDF report could not be downloaded. Please try again."),
+      );
+    } finally {
+      downloadRequestRef.current = false;
+      setIsDownloadingReport(false);
+    }
+  }
+
+  function handleStartAnotherInterview() {
+    setInterviewSession(null);
+    setStartInterviewError(null);
+    setAnswerError(null);
+    setAnswerNotice(null);
+    setReportError(null);
+    setDownloadError(null);
   }
 
   return (
@@ -79,6 +284,7 @@ export function ApplicationShell() {
                 <DashboardOverview
                   hasExplored={visitedSections.length > 1}
                   hasResumeAnalyzed={resumeAnalysis !== null}
+                  hasStartedInterview={hasStartedInterview}
                   resumeAnalysisRole={resumeAnalysis?.role ?? null}
                   onNavigate={navigate}
                 />
@@ -95,6 +301,40 @@ export function ApplicationShell() {
                   analysis={resumeAnalysis}
                   onAnalysisComplete={(analysis) => setResumeAnalysis(analysis)}
                 />
+              </motion.div>
+            ) : activeSection === "new-interview" ? (
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                key="new-interview"
+                exit={{ opacity: 0, y: -4 }}
+                initial={{ opacity: 0, y: 5 }}
+                transition={{ duration: 0.2 }}
+              >
+                {interviewSession ? (
+                  <InterviewRoom
+                    answerError={answerError}
+                    answerNotice={answerNotice}
+                    downloadError={downloadError}
+                    isDownloadingReport={isDownloadingReport}
+                    isLoadingReport={isLoadingReport}
+                    isSubmittingAnswer={isSubmittingAnswer}
+                    onAnswerDraftChange={handleAnswerDraftChange}
+                    onDownloadPdf={handleDownloadReport}
+                    onLoadReport={handleLoadReport}
+                    onStartAnother={handleStartAnotherInterview}
+                    onSubmitAnswer={handleSubmitAnswer}
+                    reportError={reportError}
+                    session={interviewSession}
+                  />
+                ) : (
+                  <InterviewSetup
+                    analysis={resumeAnalysis}
+                    error={startInterviewError}
+                    isStarting={isStartingInterview}
+                    onNavigateToResume={() => navigate("resume")}
+                    onStart={handleStartInterview}
+                  />
+                )}
               </motion.div>
             ) : (
               <motion.div
