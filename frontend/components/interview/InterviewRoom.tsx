@@ -45,6 +45,15 @@ export function InterviewRoom({
 }: InterviewRoomProps) {
   const { progress } = session;
   const currentQuestion = progress.question;
+  const followUpPrefix = "[FOLLOW_UP] ";
+  const hintPrefix = "[HINT] ";
+  const isFollowUpPrompt = progress.message.startsWith(followUpPrefix);
+  const isHintPrompt = progress.message.startsWith(hintPrefix);
+  const interviewerPrompt = isFollowUpPrompt
+    ? progress.message.slice(followUpPrefix.length)
+    : isHintPrompt
+      ? progress.message.slice(hintPrefix.length)
+      : progress.message;
 
   if (session.report) {
     return (
@@ -87,13 +96,13 @@ export function InterviewRoom({
 
       <Card className="mb-5 p-5 sm:px-6">
         <Progress
-          label={`${progress.completed} of ${progress.total} answers evaluated`}
+          label={`${progress.completed} of ${progress.total} main questions completed`}
           value={progress.total > 0 ? (progress.completed / progress.total) * 100 : 0}
         />
       </Card>
 
       {session.lastEvaluation && (
-        <Card className="mb-5" title="Previous answer evaluation">
+        <Card className="mb-5" title="Last completed question evaluation">
           <div className="grid gap-4 px-5 py-5 sm:px-6">
             <div>
               <p className="text-xs font-medium text-muted">
@@ -173,19 +182,36 @@ export function InterviewRoom({
               </span>
             </div>
             <div className="grid gap-4 p-5 sm:p-6">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent/90">
-                  Interviewer prompt
-                </p>
-                <p className="mt-2 text-base leading-7 text-slate-100">{progress.message}</p>
-              </div>
               <div className="rounded-xl border border-line bg-canvas/55 p-4">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                  Current question
+                  Original question
                 </p>
                 <p className="mt-2 text-sm leading-6 text-slate-300">
                   {currentQuestion.question}
                 </p>
+              </div>
+              <div
+                className={`rounded-xl border p-4 ${
+                  isFollowUpPrompt
+                    ? "border-accent/25 bg-accent/[0.06]"
+                    : isHintPrompt
+                      ? "border-amber-400/20 bg-amber-400/[0.04]"
+                      : "border-line bg-canvas/55"
+                }`}
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent/90">
+                  {isFollowUpPrompt
+                    ? "Interviewer follow-up · same question"
+                    : isHintPrompt
+                      ? "Interviewer hint · same question"
+                      : "Interviewer prompt"}
+                </p>
+                <p className="mt-2 text-base leading-7 text-slate-100">{interviewerPrompt}</p>
+                {(isFollowUpPrompt || isHintPrompt) && (
+                  <p className="mt-2 text-xs leading-5 text-muted">
+                    This continues the original question above; it does not start a new question.
+                  </p>
+                )}
               </div>
             </div>
           </Card>
