@@ -12,11 +12,15 @@ import type { SectionId } from "@/types/navigation";
 
 export function ApplicationShell() {
   const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
+  const [visitedSections, setVisitedSections] = useState<SectionId[]>(["dashboard"]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const activeItem = navigationItems.find((item) => item.id === activeSection);
 
   function navigate(section: SectionId) {
     setActiveSection(section);
+    setVisitedSections((visited) =>
+      visited.includes(section) ? visited : [...visited, section],
+    );
     setMobileOpen(false);
   }
 
@@ -69,7 +73,10 @@ export function ApplicationShell() {
                 initial={{ opacity: 0, y: 5 }}
                 transition={{ duration: 0.2 }}
               >
-                <DashboardOverview onNavigate={navigate} />
+                <DashboardOverview
+                  hasExplored={visitedSections.length > 1}
+                  onNavigate={navigate}
+                />
               </motion.div>
             ) : (
               <motion.div
