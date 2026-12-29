@@ -8,6 +8,7 @@ import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { InterviewRoom } from "@/components/interview/InterviewRoom";
 import { InterviewSetup } from "@/components/interview/InterviewSetup";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { ResumeAnalysisSection } from "@/components/resume/ResumeAnalysisSection";
 import { Card } from "@/components/ui/Card";
 import { navigationItems } from "@/lib/navigation";
@@ -18,12 +19,7 @@ import {
   startInterview,
   submitInterviewAnswer,
 } from "@/services/interviews";
-import type {
-  ActiveInterviewSession,
-  InterviewKind,
-  InterviewQuestionCount,
-} from "@/types/interview";
-import type { ResumeAnalysisSession } from "@/types/resume";
+import type { InterviewKind, InterviewQuestionCount } from "@/types/interview";
 import type { SectionId } from "@/types/navigation";
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -31,11 +27,18 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 export function ApplicationShell() {
-  const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
-  const [visitedSections, setVisitedSections] = useState<SectionId[]>(["dashboard"]);
-  const [resumeAnalysis, setResumeAnalysis] = useState<ResumeAnalysisSession | null>(null);
-  const [interviewSession, setInterviewSession] = useState<ActiveInterviewSession | null>(null);
-  const [hasStartedInterview, setHasStartedInterview] = useState(false);
+  const {
+    activeSection,
+    visitedSections,
+    resumeAnalysis,
+    interviewSession,
+    hasStartedInterview,
+    preferences,
+    navigateSection,
+    setResumeAnalysis,
+    setInterviewSession,
+    setHasStartedInterview,
+  } = useWorkspace();
   const [isStartingInterview, setIsStartingInterview] = useState(false);
   const [startInterviewError, setStartInterviewError] = useState<string | null>(null);
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
@@ -58,10 +61,7 @@ export function ApplicationShell() {
   const activeItem = navigationItems.find((item) => item.id === activeSection);
 
   function navigate(section: SectionId) {
-    setActiveSection(section);
-    setVisitedSections((visited) =>
-      visited.includes(section) ? visited : [...visited, section],
-    );
+    navigateSection(section);
     setMobileOpen(false);
   }
 
@@ -362,8 +362,11 @@ export function ApplicationShell() {
                 ) : (
                   <InterviewSetup
                     analysis={resumeAnalysis}
+                    defaultCount={preferences.defaultInterviewCount}
+                    defaultKind={preferences.defaultInterviewKind}
                     error={startInterviewError}
                     isStarting={isStartingInterview}
+                    key={`${preferences.defaultInterviewKind}-${preferences.defaultInterviewCount}`}
                     onNavigateToResume={() => navigate("resume")}
                     onStart={handleStartInterview}
                   />

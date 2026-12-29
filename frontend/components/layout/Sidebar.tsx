@@ -1,6 +1,7 @@
 "use client";
 
 import { BrainCircuit, X } from "lucide-react";
+import Link from "next/link";
 import { navigationIcons, navigationItems } from "@/lib/navigation";
 import type { SectionId } from "@/types/navigation";
 
@@ -66,24 +67,15 @@ export function Sidebar({
               const Icon = navigationIcons[item.id];
               const isActive = item.id === activeSection;
               const isDisabled = item.disabled ?? false;
-
-              return (
-                <button
-                  aria-current={isActive ? "page" : undefined}
-                  aria-disabled={isDisabled || undefined}
-                  className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors ${
-                    isActive
-                      ? "bg-accent/[0.12] font-medium text-[#c2caff]"
-                      : isDisabled
-                        ? "cursor-not-allowed text-slate-600"
-                        : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-                  }`}
-                  disabled={isDisabled}
-                  key={item.id}
-                  onClick={() => onNavigate(item.id)}
-                  type="button"
-                  title={item.description}
-                >
+              const itemClasses = `group flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors ${
+                isActive
+                  ? "bg-accent/[0.12] font-medium text-[#c2caff]"
+                  : isDisabled
+                    ? "cursor-not-allowed text-slate-600"
+                    : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+              }`;
+              const content = (
+                <>
                   <Icon
                     aria-hidden="true"
                     className={
@@ -103,6 +95,36 @@ export function Sidebar({
                       Soon
                     </span>
                   )}
+                </>
+              );
+
+              if (item.href && !isDisabled) {
+                return (
+                  <Link
+                    aria-current={isActive ? "page" : undefined}
+                    className={itemClasses}
+                    href={item.href}
+                    key={item.id}
+                    onClick={onClose}
+                    title={item.description}
+                  >
+                    {content}
+                  </Link>
+                );
+              }
+
+              return (
+                <button
+                  aria-current={isActive ? "page" : undefined}
+                  aria-disabled={isDisabled || undefined}
+                  className={itemClasses}
+                  disabled={isDisabled}
+                  key={item.id}
+                  onClick={() => onNavigate(item.id)}
+                  type="button"
+                  title={item.description}
+                >
+                  {content}
                 </button>
               );
             })}

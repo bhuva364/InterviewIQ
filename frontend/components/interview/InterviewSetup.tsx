@@ -17,6 +17,8 @@ import {
 
 interface InterviewSetupProps {
   analysis: ResumeAnalysisSession | null;
+  defaultKind?: InterviewKind;
+  defaultCount?: InterviewQuestionCount;
   isStarting: boolean;
   error: string | null;
   onNavigateToResume: () => void;
@@ -25,13 +27,15 @@ interface InterviewSetupProps {
 
 export function InterviewSetup({
   analysis,
+  defaultKind = "Technical",
+  defaultCount = 5,
   isStarting,
   error,
   onNavigateToResume,
   onStart,
 }: InterviewSetupProps) {
-  const [kind, setKind] = useState<InterviewKind>("Technical");
-  const [count, setCount] = useState<InterviewQuestionCount>(5);
+  const [kind, setKind] = useState<InterviewKind>(defaultKind);
+  const [count, setCount] = useState<InterviewQuestionCount>(defaultCount);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

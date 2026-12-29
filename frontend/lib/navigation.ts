@@ -18,8 +18,8 @@ export const navigationItems: NavigationItem[] = [
   {
     id: "settings",
     label: "Settings",
-    description: "Settings are not available yet",
-    disabled: true,
+    description: "Preferences, appearance, and data privacy",
+    href: "/settings",
   },
 ];
 

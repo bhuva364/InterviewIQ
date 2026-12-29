@@ -8,5 +8,6 @@ export interface NavigationItem {
   id: SectionId;
   label: string;
   description: string;
+  href?: string;
   disabled?: boolean;
 }
