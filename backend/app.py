@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from groq import Groq, GroqError
+from groq import BadRequestError, Groq, GroqError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pypdf import PdfReader
 from reportlab.lib import colors
@@ -122,9 +122,21 @@ class AIResponseError(ValueError):
 @app.exception_handler(GroqError)
 @app.exception_handler(AIResponseError)
 def ai_error(request: Request, exc: Exception):
-    logging.getLogger("uvicorn.error").warning(
-        "AI request failed (%s)", type(exc).__name__
-    )
+    logger = logging.getLogger("uvicorn.error")
+    if isinstance(exc, BadRequestError):
+        # Temporary diagnostic logging for Groq BadRequestError.
+        body = exc.body if isinstance(exc.body, dict) else {}
+        error = body.get("error") if isinstance(body.get("error"), dict) else body
+        logger.warning(
+            "AI request failed (%s, status=%s, model=%s, error_code=%r, error_message=%r)",
+            type(exc).__name__,
+            exc.status_code,
+            MODEL,
+            error.get("code"),
+            error.get("message"),
+        )
+    else:
+        logger.warning("AI request failed (%s)", type(exc).__name__)
     detail = (
         str(exc)
         if isinstance(exc, AIResponseError)
